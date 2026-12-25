@@ -9,7 +9,8 @@
   "scripts": {
     "fetch-data": "node --env-file-if-exists=.env scripts/fetch-data.ts",
     "dev": "pnpm fetch-data && vite",
-    "build": "pnpm fetch-data && tsc -b && vite build",
+    "og-image": "node scripts/build-og.ts",
+    "build": "pnpm fetch-data && pnpm og-image && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b"
@@ -25,6 +26,7 @@
     "simple-icons": "16.32.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/d3-scale": "^4.0.9",
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0",

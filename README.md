@@ -2,7 +2,7 @@
 
 **Live at [models.chriscorbell.com](https://models.chriscorbell.com)**
 
-A single-page chart of LLMs by [Artificial Analysis](https://artificialanalysis.ai/) Intelligence Index against cost per task. Each line is one model and each dot on it is a reasoning effort level. The 10 highest-scoring current models show by default, one per product line, leaving out ones that have a newer version. Use the model menu to show or hide others. **Pareto** traces the best score at each cost across every model, shown or not.
+A single-page chart of LLMs by [Artificial Analysis](https://artificialanalysis.ai/) Intelligence Index against cost per task. Each line is one model and each dot on it is a reasoning effort level. The 10 highest-scoring current models show by default, one per product line, leaving out ones that have a newer version. Use the model menu to show or hide others. **Pareto** traces the best score at each cost across every model, shown or not. The address bar always holds the current view, so a copied link opens the same models and settings.
 
 ## How data gets in
 
@@ -13,6 +13,8 @@ Grouping is automatic. Effort variants like `GPT-6 Astra (xhigh)` merge into one
 The free API allows 100 requests a day and a full fetch takes about 4 of them, so the schedule stays well under the limit.
 
 If a fetch returns no models, or far fewer than the live site has, the build fails and the live site keeps its current data. Set `ALLOW_DATA_DROP=1` for a build to publish the smaller set anyway. A drop that comes with a new index version only logs a warning.
+
+Each build also draws the link preview image, `og.png`, from the same data (`scripts/build-og.ts`).
 
 ## Local development
 

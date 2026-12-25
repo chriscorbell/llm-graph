@@ -8,4 +8,5 @@ dist
 .DS_Store
 src/data/models.json
 public/status.json
+public/og.png
 .claude
