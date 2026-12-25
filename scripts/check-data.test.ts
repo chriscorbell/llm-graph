@@ -26,16 +26,28 @@ describe("checkDataset", () => {
   });
 
   it("rejects a sharp drop in models", () => {
-    expect(checkDataset(dataset(60), summarize(dataset(110))).errors).toHaveLength(1);
+    expect(checkDataset(dataset(60), summarize(dataset(110))).errors).not.toEqual([]);
   });
 
   it("only warns about a drop when the index version changed", () => {
     const { errors, warnings } = checkDataset(dataset(60, 6), summarize(dataset(110)));
-    expect([errors.length, warnings.length]).toEqual([0, 1]);
+    expect(errors).toEqual([]);
+    expect(warnings).not.toEqual([]);
   });
 
   it("rejects empty data even with nothing to compare against", () => {
     expect(checkDataset(dataset(0), null).errors).toHaveLength(1);
+  });
+
+  it("rejects a drop in scored models even when the ones with a cost hold steady", () => {
+    const uncosted = { ...model, costPerTask: null };
+    const live = { ...dataset(10), models: [...dataset(10).models, ...Array(90).fill(uncosted)] };
+    expect(checkDataset(dataset(10), summarize(live)).errors).toHaveLength(1);
+  });
+
+  it("accepts a live site from before scored models were counted", () => {
+    const { scored: _, ...old } = summarize(dataset(110));
+    expect(checkDataset(dataset(110), old)).toEqual({ errors: [], warnings: [] });
   });
 
   it("warns when a field is missing from every model", () => {

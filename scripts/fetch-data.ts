@@ -5,7 +5,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Dataset, Model } from "../src/lib/types.ts";
+import { hasCost, type Dataset, type ScoredModel } from "../src/lib/types.ts";
 import { checkDataset, summarize, type DataStatus } from "./check-data.ts";
 
 const API = "https://artificialanalysis.ai/api/v2/language/models/free";
@@ -84,11 +84,11 @@ async function fetchPage(page: number): Promise<RawPage> {
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function slim(m: RawModel): Model | null {
+function slim(m: RawModel): ScoredModel | null {
   const intelligence = num(m.evaluations?.artificial_analysis_intelligence_index);
   const cost = m.artificial_analysis_intelligence_index_cost;
   const costPerTask = num(cost?.cost_per_task?.total_cost);
-  if (intelligence === null || costPerTask === null || costPerTask < 0) return null;
+  if (intelligence === null) return null;
   return {
     id: m.id,
     name: m.name.trim(),
@@ -96,7 +96,7 @@ function slim(m: RawModel): Model | null {
     creator: { id: m.model_creator.id, name: m.model_creator.name },
     releaseDate: m.release_date ?? null,
     intelligence,
-    costPerTask,
+    costPerTask: costPerTask !== null && costPerTask >= 0 ? costPerTask : null,
     indexCost: num(cost?.total_cost),
     priceInput: num(m.pricing?.price_1m_input_tokens),
     priceOutput: num(m.pricing?.price_1m_output_tokens),
@@ -120,7 +120,7 @@ const total = Math.min(first.pagination?.total_pages ?? 1, MAX_PAGES);
 for (let p = 2; p <= total; p++) pages.push(await fetchPage(p));
 
 const raw = pages.flatMap((p) => p.data);
-const models = raw.map(slim).filter((m): m is Model => m !== null);
+const models = raw.map(slim).filter((m) => m !== null);
 
 const dataset: Dataset = {
   fetchedAt: new Date().toISOString(),
@@ -143,4 +143,4 @@ if (errors.length > 0) {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(dataset));
 writeFileSync(STATUS, JSON.stringify(summarize(dataset)));
-console.log(`wrote ${models.length} of ${raw.length} models to ${OUT}`);
+console.log(`wrote ${models.length} of ${raw.length} models to ${OUT}, ${models.filter(hasCost).length} of them with a cost`);

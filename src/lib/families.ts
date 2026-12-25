@@ -1,4 +1,4 @@
-import type { Model } from "./types.ts";
+import type { Model, ScoredModel } from "./types.ts";
 
 // Artificial Analysis lists each reasoning-effort setting as its own model,
 // e.g. "GPT-6 Astra (xhigh)" or "Claude Opus 5.5 (Adaptive Reasoning, Max
@@ -16,19 +16,17 @@ export const EFFORT_LABEL: Record<Effort, string> = {
   max: "Max",
 };
 
-export interface Variant extends Model {
-  effort: Effort | null;
-}
+export type Variant<M extends ScoredModel = Model> = M & { effort: Effort | null };
 
-export interface Family {
+export interface Family<M extends ScoredModel = Model> {
   /** Stable across data refreshes: creator id + normalized family name. */
   id: string;
   name: string;
   creator: { id: string; name: string };
   /** Ordered lowest to highest effort. */
-  variants: Variant[];
+  variants: Variant<M>[];
   /** Highest-scoring variant. */
-  best: Variant;
+  best: Variant<M>;
   releaseDate: string | null;
   /** Family name without version numbers, used to find newer versions. */
   line: string;
@@ -75,8 +73,8 @@ const slugify = (s: string) =>
 
 const effortRank = (e: Effort | null) => (e === null ? -1 : EFFORTS.indexOf(e));
 
-export function groupFamilies(models: Model[]): Family[] {
-  const groups = new Map<string, { base: string; qualifier: string | null; variants: Variant[] }>();
+export function groupFamilies<M extends ScoredModel>(models: M[]): Family<M>[] {
+  const groups = new Map<string, { base: string; qualifier: string | null; variants: Variant<M>[] }>();
 
   for (const model of models) {
     const { base, effort, qualifier } = parseName(model.name);
@@ -89,9 +87,10 @@ export function groupFamilies(models: Model[]): Family[] {
     group.variants.push({ ...model, effort });
   }
 
-  const families: Family[] = [];
+  const families: Family<M>[] = [];
+  const cost = (v: M) => v.costPerTask ?? 0;
   for (const [id, { base, qualifier, variants }] of groups) {
-    variants.sort((a, b) => effortRank(a.effort) - effortRank(b.effort) || a.costPerTask - b.costPerTask);
+    variants.sort((a, b) => effortRank(a.effort) - effortRank(b.effort) || cost(a) - cost(b));
     const best = variants.reduce((a, b) => (b.intelligence > a.intelligence ? b : a));
     const releaseDate = variants.reduce<string | null>(
       (latest, v) => (v.releaseDate && (!latest || v.releaseDate > latest) ? v.releaseDate : latest),
@@ -121,7 +120,7 @@ export function groupFamilies(models: Model[]): Family[] {
   }
 
   return families.sort(
-    (a, b) => b.best.intelligence - a.best.intelligence || a.best.costPerTask - b.best.costPerTask,
+    (a, b) => b.best.intelligence - a.best.intelligence || cost(a.best) - cost(b.best),
   );
 }
 

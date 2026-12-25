@@ -8,7 +8,7 @@ import { assignColors } from "../src/lib/colors.ts";
 import { groupFamilies, topFamilies } from "../src/lib/families.ts";
 import { formatLogTick } from "../src/lib/format.ts";
 import { stackLabels } from "../src/lib/labels.ts";
-import type { Dataset } from "../src/lib/types.ts";
+import { hasCost, type Dataset } from "../src/lib/types.ts";
 
 const DATA = resolve(import.meta.dirname, "../src/data/models.json");
 const OUT = resolve(import.meta.dirname, "../public/og.png");
@@ -19,7 +19,7 @@ const HEIGHT = 630;
 const plot = { left: 100, right: 850, top: 150, bottom: 540 };
 
 const { models } = JSON.parse(readFileSync(DATA, "utf8")) as Dataset;
-const families = groupFamilies(models);
+const families = groupFamilies(models.filter(hasCost));
 const colors = assignColors(families);
 const top = topFamilies(families, 10)
   .map((f) => ({ ...f, variants: f.variants.filter((v) => v.costPerTask > 0) }))

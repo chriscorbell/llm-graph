@@ -3,9 +3,9 @@ import sample from "../data/models.sample.json";
 import { groupFamilies, type Family } from "./families.ts";
 import { DEFAULT_PREFS, type Prefs } from "./prefs.ts";
 import { familySlugs, searchToPrefs, viewToSearch } from "./share.ts";
-import type { Dataset } from "./types.ts";
+import { hasCost, type Dataset } from "./types.ts";
 
-const families = groupFamilies((sample as Dataset).models);
+const families = groupFamilies((sample as Dataset).models.filter(hasCost));
 const slugs = familySlugs(families);
 const idOf = (name: string) => families.find((f) => f.name === name)!.id;
 const opus = idOf("Claude Opus 5.6");
@@ -22,7 +22,7 @@ describe("shared views", () => {
   });
 
   it("lists the shown models by readable name", () => {
-    const prefs: Prefs = { scale: "linear", pareto: true, base: "none", overrides: { [opus]: true, [sol]: true } };
+    const prefs: Prefs = { view: "cost", scale: "linear", pareto: true, base: "none", overrides: { [opus]: true, [sol]: true } };
     expect(viewToSearch(prefs, visible(prefs), slugs)).toBe("?models=claude-opus-5.6,gpt-6.2-sol&pareto=1&scale=linear");
     expect(roundTrip(prefs)).toEqual(prefs);
   });
@@ -40,6 +40,13 @@ describe("shared views", () => {
     ] as Prefs[]) {
       expect(roundTrip(prefs)).toEqual(prefs);
     }
+  });
+
+  it("links to the ranking without touching the visitor's cost chart settings", () => {
+    const saved: Prefs = { ...DEFAULT_PREFS, scale: "linear", base: "none", overrides: { [opus]: true } };
+    const search = viewToSearch({ ...saved, view: "scores" }, new Set([opus]), slugs);
+    expect(search).toBe("?view=scores");
+    expect(searchToPrefs(search, slugs, saved)).toEqual({ ...saved, view: "scores" });
   });
 
   it("skips unknown models, and ignores a list with none it knows", () => {
