@@ -22,4 +22,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The real data needs an API key, so check against the committed sample.
+      - run: pnpm fetch-data --sample
+
+      - run: pnpm typecheck
+
       - run: pnpm test
+
+      - run: pnpm exec vite build

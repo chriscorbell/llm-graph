@@ -1,4 +1,4 @@
-import type { ScaleMode } from "./Chart.tsx";
+import type { ScaleMode } from "../lib/prefs.ts";
 
 const OPTIONS: { value: ScaleMode; label: string }[] = [
   { value: "linear", label: "Linear" },

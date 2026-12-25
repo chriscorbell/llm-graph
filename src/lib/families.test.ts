@@ -21,7 +21,6 @@ function model(name: string, creator: Model["creator"], intelligence: number, co
     indexCost: null,
     priceInput: null,
     priceOutput: null,
-    outputSpeed: null,
   };
 }
 

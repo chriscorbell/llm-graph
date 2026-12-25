@@ -12,6 +12,8 @@ Grouping is automatic. Effort variants like `GPT-6 Astra (xhigh)` merge into one
 
 The free API allows 100 requests a day and a full fetch takes about 4 of them, so the schedule stays well under the limit.
 
+If a fetch returns no models, or far fewer than the live site has, the build fails and the live site keeps its current data. Set `ALLOW_DATA_DROP=1` for a build to publish the smaller set anyway. A drop that comes with a new index version only logs a warning.
+
 ## Local development
 
 Requires Node 24 and pnpm.
@@ -23,6 +25,8 @@ pnpm dev
 ```
 
 `pnpm dev` and `pnpm build` fetch data first and reuse it for 6 hours locally. Run `pnpm fetch-data --force` to refresh it sooner.
+
+Without a key, both `pnpm dev` and `pnpm build` use the snapshot in `src/data/models.sample.json`. CI checks types, runs the tests and builds against that snapshot.
 
 ## Deployment
 
@@ -37,4 +41,4 @@ Pages build settings:
 | `PNPM_VERSION` | `11.25.0` |
 | `AA_KEY` (encrypted) | Artificial Analysis API key |
 
-`.github/workflows/refresh.yml` posts to a Pages deploy hook every 4 hours to pick up new data. It needs the hook URL in the `CF_DEPLOY_HOOK` repository secret. `.github/workflows/ci.yml` runs the tests on pushes and pull requests.
+`.github/workflows/refresh.yml` posts to a Pages deploy hook every 4 hours to pick up new data. It needs the hook URL in the `CF_DEPLOY_HOOK` repository secret. `.github/workflows/ci.yml` runs the checks on pushes and pull requests.

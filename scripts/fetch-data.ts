@@ -1,13 +1,19 @@
 // Pulls every LLM from the Artificial Analysis free API and writes the slim
 // dataset the app bundles. The free tier allows 100 requests/day and the full
 // list spans several pages, so local runs reuse a recent file unless --force.
+// --sample uses the committed sample instead, for CI and for working without a key.
 
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { Dataset, Model } from "../src/lib/types.ts";
+import { checkDataset, summarize, type DataStatus } from "./check-data.ts";
 
 const API = "https://artificialanalysis.ai/api/v2/language/models/free";
+const LIVE_STATUS = "https://models.chriscorbell.com/status.json";
 const OUT = resolve(import.meta.dirname, "../src/data/models.json");
+const SAMPLE = resolve(import.meta.dirname, "../src/data/models.sample.json");
+/** Published with the site, so the next build and the freshness check can see what's live. */
+const STATUS = resolve(import.meta.dirname, "../public/status.json");
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const MAX_PAGES = 20;
 
@@ -26,7 +32,6 @@ interface RawModel {
     price_1m_input_tokens?: number | null;
     price_1m_output_tokens?: number | null;
   } | null;
-  performance?: { median_output_tokens_per_second?: number | null } | null;
 }
 
 interface RawPage {
@@ -37,19 +42,32 @@ interface RawPage {
 
 const force = process.argv.includes("--force") || !!process.env.CI;
 
-if (!force && existsSync(OUT) && Date.now() - statSync(OUT).mtimeMs < MAX_AGE_MS) {
-  console.log("models.json is fresh, skipping fetch (use --force to refetch)");
+function useSample() {
+  copyFileSync(SAMPLE, OUT);
+  console.log("using the committed sample data");
   process.exit(0);
+}
+
+if (process.argv.includes("--sample")) useSample();
+
+if (!force && existsSync(OUT)) {
+  // Age comes from the data, not the file, so a copied sample never counts as fresh.
+  const { fetchedAt } = JSON.parse(readFileSync(OUT, "utf8")) as Dataset;
+  if (Date.now() - Date.parse(fetchedAt) < MAX_AGE_MS) {
+    console.log("models.json is fresh, skipping fetch (use --force to refetch)");
+    process.exit(0);
+  }
 }
 
 const key = process.env.AA_KEY;
 if (!key) {
-  if (existsSync(OUT)) {
-    console.warn("AA_KEY not set, keeping existing models.json");
-    process.exit(0);
+  if (process.env.CI) {
+    console.error("AA_KEY is not set in the build environment.");
+    process.exit(1);
   }
-  console.error("AA_KEY is not set. Add it to .env or the environment.");
-  process.exit(1);
+  console.warn("AA_KEY not set, so the data may be old. Add it to .env for current data.");
+  if (existsSync(OUT)) process.exit(0);
+  useSample();
 }
 
 async function fetchPage(page: number): Promise<RawPage> {
@@ -82,8 +100,18 @@ function slim(m: RawModel): Model | null {
     indexCost: num(cost?.total_cost),
     priceInput: num(m.pricing?.price_1m_input_tokens),
     priceOutput: num(m.pricing?.price_1m_output_tokens),
-    outputSpeed: num(m.performance?.median_output_tokens_per_second),
   };
+}
+
+/** What the live site was built from, or null when it can't be read. */
+async function liveStatus(): Promise<DataStatus | null> {
+  try {
+    const res = await fetch(LIVE_STATUS, { signal: AbortSignal.timeout(10_000) });
+    const status = (await res.json()) as DataStatus;
+    return typeof status.models === "number" ? status : null;
+  } catch {
+    return null;
+  }
 }
 
 const first = await fetchPage(1);
@@ -93,7 +121,6 @@ for (let p = 2; p <= total; p++) pages.push(await fetchPage(p));
 
 const raw = pages.flatMap((p) => p.data);
 const models = raw.map(slim).filter((m): m is Model => m !== null);
-if (models.length === 0) throw new Error("No plottable models in API response");
 
 const dataset: Dataset = {
   fetchedAt: new Date().toISOString(),
@@ -101,6 +128,19 @@ const dataset: Dataset = {
   models,
 };
 
+const live = await liveStatus();
+if (!live) console.warn("couldn't read the live site's status.json, skipping the comparison with it");
+const { errors, warnings } = checkDataset(dataset, live);
+for (const w of warnings) console.warn(`warning: ${w}`);
+if (errors.length > 0) {
+  for (const e of errors) console.error(`error: ${e}`);
+  if (!process.env.ALLOW_DATA_DROP) {
+    console.error("Stopping so the live site keeps its current data. Set ALLOW_DATA_DROP=1 to publish anyway.");
+    process.exit(1);
+  }
+}
+
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(dataset));
+writeFileSync(STATUS, JSON.stringify(summarize(dataset)));
 console.log(`wrote ${models.length} of ${raw.length} models to ${OUT}`);

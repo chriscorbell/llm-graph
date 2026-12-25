@@ -5,10 +5,9 @@ import { EFFORT_LABEL, type Family, type Variant } from "../lib/families.ts";
 import type { SeriesColor } from "../lib/colors.ts";
 import { stackLabels, type Point } from "../lib/labels.ts";
 import { useFontsReady, useGlide, usePresence, useSize, useTween } from "../lib/hooks.ts";
-import { formatCost, formatLogTick, formatPrice, formatTick, formatWhole } from "../lib/format.ts";
+import { formatCost, formatLogTick, formatPrice, formatScore, formatTick, formatWhole } from "../lib/format.ts";
+import type { ScaleMode } from "../lib/prefs.ts";
 import { CreatorMark } from "./CreatorMark.tsx";
-
-export type ScaleMode = "linear" | "log";
 
 interface Props {
   families: Family[];
@@ -198,8 +197,9 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
       })
     : [];
 
-  const labelFocus = labelHover && families.some((f) => f.id === labelHover) ? labelHover : null;
-  const focus = hover?.family.id ?? labelFocus ?? highlight;
+  // A model can be hidden while it's still hovered, and focusing it then would only dim the rest.
+  const shown = new Set(families.map((f) => f.id));
+  const focus = [hover?.family.id, labelHover, highlight].find((id) => id && shown.has(id)) ?? null;
   const offFrontier = (id: string) => frontierFamilies !== null && !frontierFamilies.has(id);
   const seriesClass = (base: string, id: string, exiting = false) =>
     `${base}${exiting ? " exiting" : ""}${focus === id ? " is-focus" : ""}${offFrontier(id) ? " off-frontier" : ""}`;
@@ -228,7 +228,7 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
     }
   }
 
-  const hovered = hover && families.some((f) => f.id === hover.family.id) ? hover : null;
+  const hovered = hover && shown.has(hover.family.id) ? hover : null;
   const hoveredVariant = hovered ? hovered.family.variants[hovered.index] : null;
   const hoveredPoint = hoveredVariant ? map(hoveredVariant.costPerTask, hoveredVariant.intelligence) : null;
   const tip = hoveredPoint && tooltipPlacement(hoveredPoint, width, height);
@@ -412,7 +412,7 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
                 </div>
               </div>
               <div className="tooltip-rows">
-                <span className="value">{hoveredVariant.intelligence.toFixed(1)}</span>
+                <span className="value">{formatScore(hoveredVariant.intelligence)}</span>
                 <span className="key">Intelligence Index</span>
                 <span className="value">{formatCost(hoveredVariant.costPerTask)}</span>
                 <span className="key">Cost per task</span>

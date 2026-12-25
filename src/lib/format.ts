@@ -9,6 +9,11 @@ export function formatPrice(v: number): string {
   return `$${Number(v.toFixed(2))}`;
 }
 
+/** Artificial Analysis publishes scores as whole numbers; decimals show only if they come back. */
+export function formatScore(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
 export function formatWhole(v: number): string {
   return `$${Math.round(v).toLocaleString("en-US")}`;
 }

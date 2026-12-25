@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObjec
 import { Check, CheckCheck, RotateCcw, Search, X } from "lucide-react";
 import type { Family } from "../lib/families.ts";
 import type { SeriesColor } from "../lib/colors.ts";
+import { formatScore } from "../lib/format.ts";
 import { CreatorMark } from "./CreatorMark.tsx";
 
 export interface ModelSelection {
@@ -120,7 +121,14 @@ export function ModelPanel({
         <span>Score</span>
       </div>
 
-      <ul className="model-list" ref={listRef} role="listbox" aria-multiselectable onPointerLeave={() => onHighlight(null)}>
+      <ul
+        className="model-list"
+        ref={listRef}
+        role="listbox"
+        aria-multiselectable
+        onPointerLeave={() => onHighlight(null)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onHighlight(null)}
+      >
         {filtered.map((f) => {
           const checked = visible.has(f.id);
           const color = colors.get(f.id)!;
@@ -133,8 +141,8 @@ export function ModelPanel({
                 className="model-row"
                 data-off-frontier={checked && frontierFamilies && !frontierFamilies.has(f.id) ? "" : undefined}
                 onClick={() => onToggle(f.id)}
-                onPointerEnter={() => checked && onHighlight(f.id)}
-                onFocus={() => checked && onHighlight(f.id)}
+                onPointerEnter={() => onHighlight(f.id)}
+                onFocus={() => onHighlight(f.id)}
               >
                 <span className="check" aria-hidden>
                   <Check size={12} strokeWidth={3} />
@@ -144,7 +152,7 @@ export function ModelPanel({
                   <span className="model-name">{f.name}</span>
                   <span className="model-creator">{f.creator.name}</span>
                 </span>
-                <span className="model-score">{f.best.intelligence.toFixed(1)}</span>
+                <span className="model-score">{formatScore(f.best.intelligence)}</span>
               </button>
             </li>
           );

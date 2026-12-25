@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLogTick, formatTick } from "./format.ts";
+import { formatLogTick, formatScore, formatTick } from "./format.ts";
 
 describe("axis ticks", () => {
   it("shows two decimals on the linear axis", () => {
@@ -14,5 +14,11 @@ describe("axis ticks", () => {
   it("keeps sub-cent ticks distinct instead of rounding them to $0.00", () => {
     expect([0.001, 0.002, 0.005].map(formatLogTick)).toEqual(["$0.001", "$0.002", "$0.005"]);
     expect(formatTick(0.005, 0.005)).toBe("$0.005");
+  });
+});
+
+describe("formatScore", () => {
+  it("shows whole scores without decimals and keeps one when there is one", () => {
+    expect([65, 47.5, 47.46].map(formatScore)).toEqual(["65", "47.5", "47.5"]);
   });
 });
