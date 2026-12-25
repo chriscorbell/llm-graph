@@ -4,37 +4,15 @@ import type { Dataset } from "./lib/types.ts";
 import { EFFORT_LABEL, groupFamilies } from "./lib/families.ts";
 import { assignColors } from "./lib/colors.ts";
 import { paretoFrontier } from "./lib/pareto.ts";
-import { formatCost, formatDateTime } from "./lib/format.ts";
-import { Chart, type ScaleMode } from "./components/Chart.tsx";
+import { formatCost, formatDateTime, formatScore } from "./lib/format.ts";
+import { loadPrefs, savePrefs, type Prefs } from "./lib/prefs.ts";
+import { Chart } from "./components/Chart.tsx";
 import { ModelPicker } from "./components/ModelPicker.tsx";
 import { ModelPanel, type ModelSelection } from "./components/ModelPanel.tsx";
 import { ScaleToggle } from "./components/ScaleToggle.tsx";
 import { ParetoToggle } from "./components/ParetoToggle.tsx";
 
 const DEFAULT_COUNT = 10;
-const PREFS_KEY = "llm-graph:prefs";
-
-interface Prefs {
-  scale: ScaleMode;
-  /** Trace the Pareto frontier across the visible models. */
-  pareto: boolean;
-  /** "top" shows the highest-scoring current models by default; "all" and "none" start from everything or nothing. */
-  base: "top" | "all" | "none";
-  /** Explicit show/hide choices layered on top of the base, so new top models still appear. */
-  overrides: Record<string, boolean>;
-}
-
-const DEFAULT_PREFS: Prefs = { scale: "linear", pareto: false, base: "top", overrides: {} };
-
-function loadPrefs(): Prefs {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-  } catch {
-    // storage unavailable or corrupt
-  }
-  return DEFAULT_PREFS;
-}
 
 const dataset = data as Dataset;
 
@@ -49,13 +27,7 @@ export default function App() {
   const [prefs, setPrefs] = useState(loadPrefs);
   const [highlight, setHighlight] = useState<string | null>(null);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-    } catch {
-      // ignore
-    }
-  }, [prefs]);
+  useEffect(() => savePrefs(prefs), [prefs]);
 
   const isDefault = useCallback(
     (id: string, base: Prefs["base"]) => base === "all" || (base === "top" && topIds.has(id)),
@@ -160,7 +132,7 @@ export default function App() {
                   <tr key={v.id}>
                     <th scope="row">{f.name}</th>
                     <td>{v.effort ? EFFORT_LABEL[v.effort] : "Default"}</td>
-                    <td>{v.intelligence.toFixed(1)}</td>
+                    <td>{formatScore(v.intelligence)}</td>
                     <td>{formatCost(v.costPerTask)}</td>
                     {prefs.pareto && <td>{frontierIds.has(v.id) ? "Yes" : "No"}</td>}
                   </tr>

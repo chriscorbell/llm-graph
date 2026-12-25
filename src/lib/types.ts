@@ -13,7 +13,6 @@ export interface Model {
   indexCost: number | null;
   priceInput: number | null;
   priceOutput: number | null;
-  outputSpeed: number | null;
 }
 
 export interface Dataset {
