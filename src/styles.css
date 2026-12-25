@@ -773,6 +773,20 @@ h1 {
   stroke-width: 3;
 }
 
+/* A frontier model that isn't selected: a stop on the dashed line, not a series of its own. */
+.dot.hollow {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 1.75;
+  transition:
+    r 0.18s var(--ease-out),
+    opacity 0.26s ease;
+}
+
+.dot.hollow.exiting {
+  opacity: 0;
+}
+
 .leader {
   fill: none;
   stroke: var(--c);

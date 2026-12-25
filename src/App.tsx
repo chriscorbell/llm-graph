@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import data from "./data/models.json";
 import type { Dataset } from "./lib/types.ts";
-import { EFFORT_LABEL, groupFamilies } from "./lib/families.ts";
+import { EFFORT_LABEL, groupFamilies, topFamilies } from "./lib/families.ts";
 import { assignColors } from "./lib/colors.ts";
 import { paretoFrontier } from "./lib/pareto.ts";
 import { formatCost, formatDateTime, formatScore } from "./lib/format.ts";
@@ -19,10 +19,7 @@ const dataset = data as Dataset;
 export default function App() {
   const families = useMemo(() => groupFamilies(dataset.models), []);
   const colors = useMemo(() => assignColors(families), [families]);
-  const topIds = useMemo(
-    () => new Set(families.filter((f) => !f.superseded).slice(0, DEFAULT_COUNT).map((f) => f.id)),
-    [families],
-  );
+  const topIds = useMemo(() => new Set(topFamilies(families, DEFAULT_COUNT).map((f) => f.id)), [families]);
 
   const [prefs, setPrefs] = useState(loadPrefs);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -39,14 +36,17 @@ export default function App() {
     [families, prefs.overrides, prefs.base, isDefault],
   );
   const visible = useMemo(() => families.filter((f) => visibleIds.has(f.id)), [families, visibleIds]);
+  // Drawn from every model, not just the shown ones, so it really is the best score at each cost.
+  const showFrontier = prefs.pareto && visible.length > 0;
   const frontier = useMemo(
-    () => (prefs.pareto ? paretoFrontier(visible.flatMap((f) => f.variants)) : []),
-    [visible, prefs.pareto],
+    () => (showFrontier ? paretoFrontier(families.flatMap((f) => f.variants)) : []),
+    [families, showFrontier],
   );
   const frontierIds = new Set(frontier.map((v) => v.id));
-  const frontierFamilies = prefs.pareto
-    ? new Set(visible.filter((f) => f.variants.some((v) => frontierIds.has(v.id))).map((f) => f.id))
-    : null;
+  const onFrontier = families.filter((f) => f.variants.some((v) => frontierIds.has(v.id)));
+  const frontierFamilies = showFrontier ? new Set(onFrontier.map((f) => f.id)) : null;
+  /** On the frontier but not selected: only their frontier dots are drawn. */
+  const frontierOnly = onFrontier.filter((f) => !visibleIds.has(f.id));
 
   const toggle = useCallback(
     (id: string) =>
@@ -95,6 +95,7 @@ export default function App() {
           scale={prefs.scale}
           frontier={frontier}
           frontierFamilies={frontierFamilies}
+          frontierOnly={frontierOnly}
           highlight={highlight}
           onReset={reset}
         />
@@ -102,7 +103,8 @@ export default function App() {
         <footer className="foot">
           <p>
             Each dot is a specific reasoning effort level. Dashed lines represent older models.
-            {prefs.pareto && " The white dashed line traces the Pareto frontier."}
+            {showFrontier && " The white dashed line is the best score at each cost."}
+            {frontierOnly.length > 0 && " Hollow dots are unselected models."}
           </p>
           <p>
             Data from{" "}
@@ -116,25 +118,27 @@ export default function App() {
         {/* Tables ignore width/height/overflow, so the visually-hidden wrapper does the clipping. */}
         <div className="sr-only">
           <table>
-            <caption>Selected models by reasoning effort</caption>
+            <caption>
+              Selected models by reasoning effort{showFrontier && ", plus unselected ones on the Pareto frontier"}
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col">Effort</th>
                 <th scope="col">Intelligence Index</th>
                 <th scope="col">Cost per task</th>
-                {prefs.pareto && <th scope="col">On Pareto frontier</th>}
+                {showFrontier && <th scope="col">On Pareto frontier</th>}
               </tr>
             </thead>
             <tbody>
-              {visible.flatMap((f) =>
-                f.variants.map((v) => (
+              {[...visible, ...frontierOnly].flatMap((f) =>
+                f.variants.filter((v) => visibleIds.has(f.id) || frontierIds.has(v.id)).map((v) => (
                   <tr key={v.id}>
                     <th scope="row">{f.name}</th>
                     <td>{v.effort ? EFFORT_LABEL[v.effort] : "Default"}</td>
                     <td>{formatScore(v.intelligence)}</td>
                     <td>{formatCost(v.costPerTask)}</td>
-                    {prefs.pareto && <td>{frontierIds.has(v.id) ? "Yes" : "No"}</td>}
+                    {showFrontier && <td>{frontierIds.has(v.id) ? "Yes" : "No"}</td>}
                   </tr>
                 )),
               )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupFamilies, parseName, productLine } from "./families.ts";
+import { groupFamilies, parseName, productLine, topFamilies } from "./families.ts";
 import type { Model } from "./types.ts";
 
 const creators = {
@@ -86,5 +86,23 @@ describe("groupFamilies", () => {
 
   it("gives families ids that survive name reordering", () => {
     expect(byName.get("GPT-6 Sol")?.id).toBe("o:gpt-6-sol");
+  });
+});
+
+describe("topFamilies", () => {
+  const families = groupFamilies([
+    model("GPT-6.3 Astra (max)", creators.openai, 61, 8.71, "2026-12-11"),
+    model("GPT-6.3 Astra (Persistent)", creators.openai, 61, 30.53, "2026-12-11"),
+    model("Claude Opus 5.6 (max)", creators.anthropic, 65, 11.54, "2026-12-21"),
+    model("Claude Opus 5.5 (max)", creators.anthropic, 55, 12.22, "2026-09-22"),
+    model("Qwen4 Max", creators.alibaba, 39, 3.65, "2026-11-16"),
+  ]);
+
+  it("takes the best current model of each product line", () => {
+    expect(topFamilies(families, 10).map((f) => f.name)).toEqual(["Claude Opus 5.6", "GPT-6.3 Astra", "Qwen4 Max"]);
+  });
+
+  it("stops at the count", () => {
+    expect(topFamilies(families, 2)).toHaveLength(2);
   });
 });

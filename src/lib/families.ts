@@ -124,3 +124,17 @@ export function groupFamilies(models: Model[]): Family[] {
     (a, b) => b.best.intelligence - a.best.intelligence || a.best.costPerTask - b.best.costPerTask,
   );
 }
+
+/** The highest-scoring current models, one per product line, so a mode like "(Persistent)" doesn't take a second spot. */
+export function topFamilies(families: Family[], count: number): Family[] {
+  const lines = new Set<string>();
+  const top: Family[] = [];
+  for (const f of families) {
+    const line = `${f.creator.id}|${f.line}`;
+    if (f.superseded || lines.has(line)) continue;
+    lines.add(line);
+    top.push(f);
+    if (top.length === count) break;
+  }
+  return top;
+}

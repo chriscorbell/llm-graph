@@ -18,6 +18,10 @@ describe("paretoFrontier", () => {
     expect(ids(paretoFrontier([p("low", 1, 40), p("high", 1, 45)]))).toEqual(["high"]);
   });
 
+  it("leaves out models with no price", () => {
+    expect(ids(paretoFrontier([p("free", 0, 45), p("paid", 0.1, 40)]))).toEqual(["paid"]);
+  });
+
   it("handles no points", () => {
     expect(paretoFrontier([])).toEqual([]);
   });
