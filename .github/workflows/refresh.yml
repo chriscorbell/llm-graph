@@ -1,11 +1,10 @@
 name: Refresh data
 
-# Cloudflare Pages bakes Artificial Analysis data in at build time, so trigger a rebuild
-# regularly to pick up new models. 6 builds/day x 4 API pages stays well under the free
-# tier's 100 requests/day.
+# The Worker in workers/refresh rebuilds the site every 4 hours. This is the daily backup: it triggers
+# a rebuild too, and fails if the live data has gone stale.
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "41 13 * * *"
   workflow_dispatch:
 
 jobs:
@@ -25,3 +24,14 @@ jobs:
         run: gh workflow enable refresh.yml --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # Runs last so stale data still gets its rebuild. That build isn't live yet, so this sees the old data.
+      - name: Check the live data is under 12 hours old
+        run: |
+          fetched=$(curl -fsS https://models.chriscorbell.com/status.json | jq -r .fetchedAt)
+          age=$(( ($(date +%s) - $(date -d "$fetched" +%s)) / 3600 ))
+          echo "Live data is $age hours old (fetched $fetched)"
+          if [ "$age" -ge 12 ]; then
+            echo "::error::Live data is $age hours old. Check the llm-graph-refresh Worker and the latest Pages build."
+            exit 1
+          fi

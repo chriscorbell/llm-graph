@@ -6,7 +6,7 @@ A single-page chart of LLMs by [Artificial Analysis](https://artificialanalysis.
 
 ## How data gets in
 
-There is no backend. `pnpm build` runs `scripts/fetch-data.ts`, which pulls every model from the Artificial Analysis free API, and the build bakes that data into the site. A scheduled GitHub Action triggers a fresh Cloudflare Pages build every 4 hours, so new models show up without code changes.
+There is no backend. `pnpm build` runs `scripts/fetch-data.ts`, which pulls every model from the Artificial Analysis free API, and the build bakes that data into the site. A small Cloudflare Worker triggers a fresh Pages build every 4 hours, so new models show up without code changes.
 
 Grouping is automatic. Effort variants like `GPT-6 Astra (xhigh)` merge into one line, and a model is drawn dashed when a newer version of the same product line exists. See `src/lib/families.ts`.
 
@@ -43,4 +43,12 @@ Pages build settings:
 | `PNPM_VERSION` | `11.25.0` |
 | `AA_KEY` (encrypted) | Artificial Analysis API key |
 
-`.github/workflows/refresh.yml` posts to a Pages deploy hook every 4 hours to pick up new data. It needs the hook URL in the `CF_DEPLOY_HOOK` repository secret. `.github/workflows/ci.yml` runs the checks on pushes and pull requests.
+The refresh Worker lives in `workers/refresh` and posts to a Pages deploy hook. Deploy it with Wrangler:
+
+```sh
+cd workers/refresh
+pnpm dlx wrangler deploy
+pnpm dlx wrangler secret put DEPLOY_HOOK   # the deploy hook URL
+```
+
+`.github/workflows/refresh.yml` is the daily backup. It triggers a build too, and fails if the live data is more than 12 hours old. It needs the hook URL in the `CF_DEPLOY_HOOK` repository secret. `.github/workflows/ci.yml` runs the checks on pushes and pull requests.

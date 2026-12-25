@@ -1,0 +1,11 @@
+{
+  "name": "llm-graph-refresh",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  // Nothing to visit: it only runs on the schedule.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // 6 builds a day x 4 API pages stays well under Artificial Analysis's 100 free requests.
+  "triggers": { "crons": ["17 */4 * * *"] }
+}
