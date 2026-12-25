@@ -1,4 +1,5 @@
 import type { Family } from "./families.ts";
+import type { ScoredModel } from "./types.ts";
 
 // Hue encodes the creator. Lightness steps separate a creator's product lines,
 // and older versions reuse their line's step, a notch dimmer (and dashed in the chart).
@@ -50,7 +51,7 @@ export interface SeriesColor {
   creatorSwatch: string;
 }
 
-export function assignColors(families: Family[]): Map<string, SeriesColor> {
+export function assignColors(families: Family<ScoredModel>[]): Map<string, SeriesColor> {
   const creatorTone = new Map<string, Tone>();
   let pool = 0;
   // families arrive sorted by score, so creators are visited best-first

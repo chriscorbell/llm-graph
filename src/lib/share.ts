@@ -5,6 +5,7 @@ import { DEFAULT_PREFS, type Prefs } from "./prefs.ts";
 //   ?models=claude-opus-5.6,gpt-6.2-sol   these models ("none" for an empty chart)
 //   ?models=all,-grok-4.7                 everything except these
 //   ?pareto=1&scale=linear
+//   ?view=scores                          the score ranking, which has no other settings
 // Anything left at its default stays out of the URL.
 
 /** Short readable name for each family, by id. Labs only appear when two of them use the same model name. */
@@ -21,6 +22,7 @@ export function familySlugs(families: Family[]): Map<string, string> {
 }
 
 export function viewToSearch(prefs: Prefs, visible: Set<string>, slugs: Map<string, string>): string {
+  if (prefs.view === "scores") return "?view=scores";
   const params: string[] = [];
   const custom = Object.keys(prefs.overrides).length > 0;
   if (prefs.base === "all") {
@@ -36,8 +38,10 @@ export function viewToSearch(prefs: Prefs, visible: Set<string>, slugs: Map<stri
 }
 
 /** The view a link asks for, or null when it doesn't ask for one. */
-export function searchToPrefs(search: string, slugs: Map<string, string>): Prefs | null {
+export function searchToPrefs(search: string, slugs: Map<string, string>, saved = DEFAULT_PREFS): Prefs | null {
   const params = new URLSearchParams(search);
+  // The ranking doesn't use the cost chart's settings, so your own stay as they were for when you switch back.
+  if (params.get("view") === "scores") return { ...saved, view: "scores" };
   const models = parseModels(params.get("models"), slugs);
   const pareto = params.get("pareto");
   const scale = params.get("scale");

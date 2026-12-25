@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { scaleLinear } from "d3-scale";
 import { RotateCcw } from "lucide-react";
-import { EFFORT_LABEL, type Family, type Variant } from "../lib/families.ts";
+import type { Family, Variant } from "../lib/families.ts";
 import type { SeriesColor } from "../lib/colors.ts";
 import { stackLabels, type Point } from "../lib/labels.ts";
 import { useFontsReady, useGlide, usePresence, useSize, useTween } from "../lib/hooks.ts";
-import { formatCost, formatLogTick, formatPrice, formatScore, formatTick, formatWhole } from "../lib/format.ts";
+import { formatLogTick, formatTick } from "../lib/format.ts";
 import type { ScaleMode } from "../lib/prefs.ts";
 import { CreatorMark } from "./CreatorMark.tsx";
+import { Tooltip } from "./Tooltip.tsx";
 
 interface Props {
   families: Family[];
@@ -35,7 +36,6 @@ const BEND = 30;
 /** Narrower charts list the models in a legend below instead. */
 const COLUMN_MIN_WIDTH = 720;
 const HOVER_RADIUS = 40;
-const TIP_WIDTH = 236;
 /** Approximate advance of a 12px Geist Mono character, for keeping tick labels in bounds. */
 const TICK_CHAR_WIDTH = 7.3;
 
@@ -103,15 +103,6 @@ const hash = (s: string) => {
 };
 
 const linePath = (pts: Point[]) => pts.map((p, j) => `${j ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
-
-/** Beside the point when there's room, otherwise above or below it (narrow screens). */
-function tooltipPlacement(p: Point, width: number, height: number) {
-  const vertical = Math.min(Math.max(p.y, 90), height - 90);
-  if (p.x + 16 + TIP_WIDTH <= width) return { side: "right", x: p.x + 16, y: vertical };
-  if (p.x - 16 - TIP_WIDTH >= 0) return { side: "left", x: p.x - 16 - TIP_WIDTH, y: vertical };
-  const x = Math.min(Math.max(p.x - TIP_WIDTH / 2, 0), width - TIP_WIDTH);
-  return p.y > height / 2 ? { side: "above", x, y: p.y - 16 } : { side: "below", x, y: p.y + 16 };
-}
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function measure(text: string): number {
@@ -258,7 +249,6 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, fro
   const hovered = hoverable ? hover : null;
   const hoveredVariant = hovered ? hovered.family.variants[hovered.index] : null;
   const hoveredPoint = hoveredVariant ? map(hoveredVariant.costPerTask, hoveredVariant.intelligence) : null;
-  const tip = hoveredPoint && tooltipPlacement(hoveredPoint, width, height);
 
   return (
     <>
@@ -442,40 +432,15 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, fro
           </div>
         )}
 
-        {hovered && hoveredVariant && tip && (
-          <div className="tooltip" data-side={tip.side} style={{ transform: `translate(${tip.x}px, ${tip.y}px)` }} aria-hidden>
-            <div className="tooltip-inner">
-              <div className="tooltip-head">
-                <span className="swatch" style={{ background: colors.get(hovered.family.id)?.stroke }} />
-                <div>
-                  <div className="tooltip-name">{hovered.family.name}</div>
-                  <div className="tooltip-sub">
-                    {hoveredVariant.effort ? `${EFFORT_LABEL[hoveredVariant.effort]} effort` : hovered.family.creator.name}
-                  </div>
-                </div>
-              </div>
-              <div className="tooltip-rows">
-                <span className="value">{formatScore(hoveredVariant.intelligence)}</span>
-                <span className="key">Intelligence Index</span>
-                <span className="value">{formatCost(hoveredVariant.costPerTask)}</span>
-                <span className="key">Cost per task</span>
-                {hoveredVariant.indexCost !== null && (
-                  <>
-                    <span className="value">{formatWhole(hoveredVariant.indexCost)}</span>
-                    <span className="key">Full index run</span>
-                  </>
-                )}
-                {hoveredVariant.priceInput !== null && hoveredVariant.priceOutput !== null && (
-                  <>
-                    <span className="value">
-                      {formatPrice(hoveredVariant.priceInput)} / {formatPrice(hoveredVariant.priceOutput)}
-                    </span>
-                    <span className="key">Per 1M in / out</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+        {hovered && hoveredVariant && hoveredPoint && (
+          <Tooltip
+            name={hovered.family.name}
+            variant={hoveredVariant}
+            color={colors.get(hovered.family.id)?.stroke}
+            point={hoveredPoint}
+            width={width}
+            height={height}
+          />
         )}
 
         {families.length === 0 && (

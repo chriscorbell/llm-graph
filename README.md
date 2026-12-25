@@ -2,7 +2,7 @@
 
 **Live at [models.chriscorbell.com](https://models.chriscorbell.com)**
 
-A single-page chart of LLMs by [Artificial Analysis](https://artificialanalysis.ai/) Intelligence Index against cost per task. Each line is one model and each dot on it is a reasoning effort level. The 10 highest-scoring current models show by default, one per product line, leaving out ones that have a newer version. Use the model menu to show or hide others. **Pareto** traces the best score at each cost across every model, shown or not. The address bar always holds the current view, so a copied link opens the same models and settings.
+A single-page chart of LLMs by [Artificial Analysis](https://artificialanalysis.ai/) Intelligence Index against cost per task. Each line is one model and each dot on it is a reasoning effort level. The 10 highest-scoring current models show by default, one per product line, leaving out ones that have a newer version. Use the model menu to show or hide others. **Scores** switches to a bar chart that ranks every model with a score, including ones with no cost data. **Pareto** traces the best score at each cost across every model, shown or not. The address bar always holds the current view, so a copied link opens the same models and settings.
 
 ## How data gets in
 

@@ -1,6 +1,10 @@
 export type ScaleMode = "linear" | "log";
 
+/** "cost" plots score against cost; "scores" ranks every model by score alone. */
+export type View = "cost" | "scores";
+
 export interface Prefs {
+  view: View;
   scale: ScaleMode;
   /** Trace the Pareto frontier. */
   pareto: boolean;
@@ -10,11 +14,12 @@ export interface Prefs {
   overrides: Record<string, boolean>;
 }
 
-export const DEFAULT_PREFS: Prefs = { scale: "log", pareto: false, base: "top", overrides: {} };
+export const DEFAULT_PREFS: Prefs = { view: "cost", scale: "log", pareto: false, base: "top", overrides: {} };
 
 /** Only what differs from the defaults is saved, so a changed default reaches returning visitors. */
 export function serializePrefs(prefs: Prefs): string {
   const out: Partial<Prefs> = {};
+  if (prefs.view !== DEFAULT_PREFS.view) out.view = prefs.view;
   if (prefs.scale !== DEFAULT_PREFS.scale) out.scale = prefs.scale;
   if (prefs.pareto !== DEFAULT_PREFS.pareto) out.pareto = prefs.pareto;
   if (prefs.base !== DEFAULT_PREFS.base) out.base = prefs.base;
@@ -33,8 +38,9 @@ export function parsePrefs(raw: string | null): Prefs {
   } catch {
     return DEFAULT_PREFS;
   }
-  const { scale, pareto, base, overrides } = saved;
+  const { view, scale, pareto, base, overrides } = saved;
   return {
+    view: view === "cost" || view === "scores" ? view : DEFAULT_PREFS.view,
     scale: scale === "linear" || scale === "log" ? scale : DEFAULT_PREFS.scale,
     pareto: typeof pareto === "boolean" ? pareto : DEFAULT_PREFS.pareto,
     base: base === "top" || base === "all" || base === "none" ? base : DEFAULT_PREFS.base,

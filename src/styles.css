@@ -56,12 +56,12 @@ button {
 }
 
 @media (min-width: 1200px) {
-  .app {
+  .app[data-view="cost"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
   }
 
-  .page {
+  .app[data-view="cost"] .page {
     padding-right: 32px;
   }
 
@@ -146,6 +146,12 @@ h1 {
   font-weight: 650;
   letter-spacing: -0.025em;
   line-height: 1.15;
+}
+
+.bar-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
 }
 
 .controls {
@@ -548,7 +554,7 @@ h1 {
   color: var(--muted);
 }
 
-/* Scale toggle */
+/* Two-way switches */
 
 /* Never squeezed: if it shrinks below its content the halves go unequal and the thumb misaligns. */
 .segmented {
@@ -594,7 +600,7 @@ h1 {
   transition: transform 0.35s var(--ease-out);
 }
 
-.segmented[data-value="log"] .segmented-thumb {
+.segmented[data-second] .segmented-thumb {
   transform: translateX(100%);
 }
 
@@ -1053,6 +1059,164 @@ h1 {
   font-size: 14px;
 }
 
+/* Score ranking */
+
+.bars-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+  margin-top: 20px;
+  animation: fade 0.5s ease both;
+}
+
+.bars-title {
+  margin: 0 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.bars-title .axis-note {
+  color: var(--muted);
+}
+
+.bars-scroll {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #333 transparent;
+}
+
+.bars-content {
+  /* Room under the bars for the slanted names, and left of them for the first few to run into. */
+  --foot: 162px;
+  --lead: 76px;
+  --head: 26px;
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+}
+
+.bars-grid {
+  position: absolute;
+  inset: var(--head) 0 var(--foot) 0;
+}
+
+.bars-grid div {
+  position: absolute;
+  left: 30px;
+  right: 0;
+  border-top: 1px solid var(--grid);
+}
+
+.bars-grid div:first-child {
+  border-color: var(--border-strong);
+}
+
+.bars-grid span {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.bars {
+  position: relative;
+  flex: 1;
+  display: flex;
+  margin: 0;
+  padding: var(--head) 4px 0 var(--lead);
+  list-style: none;
+}
+
+.bar-item {
+  flex: 1 0 24px;
+  max-width: 64px;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.18s ease;
+}
+
+.bar-plot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.bar-fill {
+  flex: none;
+  width: calc(100% - 6px);
+  border-radius: 4px 4px 0 0;
+  background: var(--c);
+  transform-origin: bottom;
+  animation: grow 0.6s var(--ease-out) calc(var(--i) * 9ms) backwards;
+}
+
+.bar-score {
+  margin-bottom: 5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1;
+  animation: fade 0.4s ease calc(var(--i) * 9ms + 250ms) backwards;
+}
+
+.bar-foot {
+  position: relative;
+  flex: none;
+  height: var(--foot);
+  padding-top: 8px;
+  text-align: center;
+  line-height: 0;
+}
+
+.bar-name {
+  position: absolute;
+  top: 26px;
+  right: 50%;
+  max-width: 172px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  transform: rotate(-45deg);
+  transform-origin: top right;
+}
+
+/* Mixed rather than see-through, so the grid doesn't show behind it. */
+.bar-item.superseded .bar-fill {
+  background: color-mix(in oklab, var(--c) 40%, var(--bg));
+}
+
+.bar-item.superseded .mark,
+.bar-item.superseded .mark-img {
+  opacity: 0.4;
+}
+
+.bar-item.superseded .bar-score,
+.bar-item.superseded .bar-name {
+  color: var(--muted);
+}
+
+.bars[data-focus] .bar-item:not(.is-focus) {
+  opacity: 0.4;
+}
+
+.bar-item.is-focus .bar-name {
+  color: var(--text);
+}
+
 /* Footer */
 
 .foot {
@@ -1103,7 +1267,23 @@ h1 {
     align-items: stretch;
   }
 
-  .controls {
+  .bar-lead {
+    justify-content: space-between;
+  }
+
+  /* Only the share button is left beside the title, so everything shares a row. */
+  .app[data-view="scores"] .bar {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .app[data-view="scores"] .bar-lead {
+    flex: 1;
+    gap: 8px;
+  }
+
+  .app[data-view="cost"] .controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto auto;
   }
@@ -1135,12 +1315,19 @@ h1 {
 
 /* Too narrow for all three controls in a row: the picker takes its own. */
 @media (max-width: 579px) {
-  .controls {
+  .app[data-view="cost"] .controls {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .picker {
     grid-column: 1 / -1;
+  }
+}
+
+/* Keeps the title on one line beside the view switch. */
+@media (max-width: 380px) {
+  .bar-lead .segmented button {
+    padding: 0 9px;
   }
 }
 
@@ -1179,6 +1366,12 @@ h1 {
   from {
     opacity: 0;
     transform: scale(0.2);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
   }
 }
 
