@@ -652,6 +652,48 @@ h1 {
   transform: scale(0.97);
 }
 
+/* Share button */
+
+.share {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.2s ease,
+    transform 0.1s ease;
+}
+
+.share:hover,
+.share[data-copied] {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.share:active {
+  transform: scale(0.96);
+}
+
+.share svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.15s ease,
+    transform 0.25s var(--ease-out);
+}
+
+.share:not([data-copied]) svg:nth-of-type(2),
+.share[data-copied] svg:nth-of-type(1) {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
 /* Chart */
 
 /* Fills the space between header and footer. The SVG is absolutely positioned so its
@@ -1063,7 +1105,7 @@ h1 {
 
   .controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
   }
 
   .picker-trigger {
@@ -1094,7 +1136,7 @@ h1 {
 /* Too narrow for all three controls in a row: the picker takes its own. */
 @media (max-width: 579px) {
   .controls {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .picker {

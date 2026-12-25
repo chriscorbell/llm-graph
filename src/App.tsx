@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import data from "./data/models.json";
 import type { Dataset } from "./lib/types.ts";
 import { EFFORT_LABEL, groupFamilies, topFamilies } from "./lib/families.ts";
@@ -6,11 +6,13 @@ import { assignColors } from "./lib/colors.ts";
 import { paretoFrontier } from "./lib/pareto.ts";
 import { formatCost, formatDateTime, formatScore } from "./lib/format.ts";
 import { loadPrefs, savePrefs, type Prefs } from "./lib/prefs.ts";
+import { familySlugs, searchToPrefs, viewToSearch } from "./lib/share.ts";
 import { Chart } from "./components/Chart.tsx";
 import { ModelPicker } from "./components/ModelPicker.tsx";
 import { ModelPanel, type ModelSelection } from "./components/ModelPanel.tsx";
 import { ScaleToggle } from "./components/ScaleToggle.tsx";
 import { ParetoToggle } from "./components/ParetoToggle.tsx";
+import { ShareButton } from "./components/ShareButton.tsx";
 
 const DEFAULT_COUNT = 10;
 
@@ -21,20 +23,41 @@ export default function App() {
   const colors = useMemo(() => assignColors(families), [families]);
   const topIds = useMemo(() => new Set(topFamilies(families, DEFAULT_COUNT).map((f) => f.id)), [families]);
 
-  const [prefs, setPrefs] = useState(loadPrefs);
-  const [highlight, setHighlight] = useState<string | null>(null);
-
-  useEffect(() => savePrefs(prefs), [prefs]);
+  const slugs = useMemo(() => familySlugs(families), [families]);
 
   const isDefault = useCallback(
     (id: string, base: Prefs["base"]) => base === "all" || (base === "top" && topIds.has(id)),
     [topIds],
   );
 
-  const visibleIds = useMemo(
-    () => new Set(families.filter((f) => prefs.overrides[f.id] ?? isDefault(f.id, prefs.base)).map((f) => f.id)),
-    [families, prefs.overrides, prefs.base, isDefault],
+  const visibleFor = useCallback(
+    (p: Prefs) => new Set(families.filter((f) => p.overrides[f.id] ?? isDefault(f.id, p.base)).map((f) => f.id)),
+    [families, isDefault],
   );
+
+  const [initial] = useState(() => {
+    const saved = loadPrefs();
+    const linked = searchToPrefs(window.location.search, slugs);
+    if (!linked) return { prefs: saved, linked: false };
+    // Reloading your own view puts it in the URL too. The saved version is better then, since it can still pick up new top models.
+    const same = viewToSearch(linked, visibleFor(linked), slugs) === viewToSearch(saved, visibleFor(saved), slugs);
+    return same ? { prefs: saved, linked: false } : { prefs: linked, linked: true };
+  });
+  const [prefs, setPrefs] = useState(initial.prefs);
+  const [highlight, setHighlight] = useState<string | null>(null);
+
+  // Opening someone's link doesn't replace your own saved view until you change something.
+  const untouchedLink = useRef(initial.linked ? initial.prefs : null);
+  useEffect(() => {
+    if (prefs !== untouchedLink.current) savePrefs(prefs);
+  }, [prefs]);
+
+  const visibleIds = useMemo(() => visibleFor(prefs), [visibleFor, prefs]);
+  useEffect(() => {
+    const { pathname, hash } = window.location;
+    window.history.replaceState(window.history.state, "", pathname + viewToSearch(prefs, visibleIds, slugs) + hash);
+  }, [prefs, visibleIds, slugs]);
+
   const visible = useMemo(() => families.filter((f) => visibleIds.has(f.id)), [families, visibleIds]);
   // Drawn from every model, not just the shown ones, so it really is the best score at each cost.
   const showFrontier = prefs.pareto && visible.length > 0;
@@ -86,6 +109,7 @@ export default function App() {
             <ModelPicker {...selection} />
             <ParetoToggle value={prefs.pareto} onChange={(pareto) => setPrefs((p) => ({ ...p, pareto }))} />
             <ScaleToggle value={prefs.scale} onChange={(scale) => setPrefs((p) => ({ ...p, scale }))} />
+            <ShareButton />
           </div>
         </header>
 
