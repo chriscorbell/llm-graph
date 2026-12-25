@@ -11,6 +11,10 @@ describe("axis ticks", () => {
     expect([0.1, 0.2, 0.5, 1, 10].map(formatLogTick)).toEqual(["$0.10", "$0.20", "$0.50", "$1.00", "$10.00"]);
   });
 
+  it("labels free models on the log axis", () => {
+    expect(formatLogTick(0)).toBe("$0");
+  });
+
   it("keeps sub-cent ticks distinct instead of rounding them to $0.00", () => {
     expect([0.001, 0.002, 0.005].map(formatLogTick)).toEqual(["$0.001", "$0.002", "$0.005"]);
     expect(formatTick(0.005, 0.005)).toBe("$0.005");

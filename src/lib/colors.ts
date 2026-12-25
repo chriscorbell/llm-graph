@@ -15,7 +15,8 @@ const BRAND: Record<string, Tone> = {
   google: { l: 0.68, c: 0.15, h: 255 },
 };
 
-// Remaining creators take these in order of their best model's score.
+// Remaining creators take these in order of their best model's score, so the most
+// distinct ones go first. The later ones fill the gaps between those hues.
 const POOL: Tone[] = [
   { l: 0.76, c: 0.13, h: 172 }, // aqua
   { l: 0.8, c: 0.15, h: 88 }, // yellow
@@ -23,6 +24,20 @@ const POOL: Tone[] = [
   { l: 0.68, c: 0.15, h: 295 }, // violet
   { l: 0.74, c: 0.17, h: 142 }, // green
   { l: 0.66, c: 0.17, h: 20 }, // red
+  { l: 0.78, c: 0.11, h: 215 }, // cyan
+  { l: 0.86, c: 0.15, h: 115 }, // lime
+  { l: 0.66, c: 0.2, h: 325 }, // fuchsia
+  { l: 0.66, c: 0.11, h: 75 }, // ochre
+  { l: 0.82, c: 0.08, h: 290 }, // lavender
+  { l: 0.62, c: 0.1, h: 180 }, // teal
+  { l: 0.84, c: 0.08, h: 5 }, // pink
+  { l: 0.62, c: 0.12, h: 130 }, // olive
+  { l: 0.68, c: 0.05, h: 250 }, // slate
+  { l: 0.88, c: 0.08, h: 165 }, // mint
+  { l: 0.6, c: 0.09, h: 345 }, // mauve
+  { l: 0.8, c: 0.05, h: 75 }, // sand
+  { l: 0.62, c: 0.2, h: 275 }, // indigo
+  { l: 0.62, c: 0.06, h: 40 }, // taupe
 ];
 
 const STEPS = [0, 0.12, -0.13, 0.2, -0.2];
@@ -48,6 +63,7 @@ export function assignColors(families: Family[]): Map<string, SeriesColor> {
   const lineStep = new Map<string, number>();
   const linesPerCreator = new Map<string, number>();
   const colors = new Map<string, SeriesColor>();
+  const used = new Set<string>();
 
   for (const f of families) {
     const tone = creatorTone.get(f.creator.id)!;
@@ -65,8 +81,13 @@ export function assignColors(families: Family[]): Map<string, SeriesColor> {
       l = clamp(l - 0.08, 0.45, 0.9);
       c *= 0.8;
     }
+    // Modes of one model share a line, and a lab with many lines runs out of steps.
+    // Shift the lightness until the color is its own.
+    for (let n = 0; n < 12 && used.has(oklchToHex(l, c, tone.h)); n++) l = l - 0.09 < 0.45 ? 0.93 - n * 0.01 : l - 0.09;
+    const stroke = oklchToHex(l, c, tone.h);
+    used.add(stroke);
     colors.set(f.id, {
-      stroke: oklchToHex(l, c, tone.h),
+      stroke,
       label: oklchToHex(Math.max(l, 0.8), c, tone.h),
       creatorSwatch: oklchToHex(tone.l, tone.c, tone.h),
     });

@@ -17,6 +17,8 @@ interface Props {
   frontier: Variant[];
   /** Families with a variant on the frontier. Null when the frontier is off. */
   frontierFamilies: Set<string> | null;
+  /** Families on the frontier that aren't selected. Only their frontier variants are drawn, as hollow dots. */
+  frontierOnly: Family[];
   highlight: string | null;
   onReset: () => void;
 }
@@ -44,8 +46,10 @@ interface Domain {
   y: [number, number];
 }
 
-function targetDomain(families: Family[]): Domain {
-  const variants = families.flatMap((f) => f.variants);
+/** Extra room left of the cheapest dot for a "$0" position, which a log scale doesn't have. */
+const FREE_GAP = 3;
+
+function targetDomain(variants: Variant[]): Domain {
   if (variants.length === 0) return { lin: [0, 8], log: [-3, 1], y: [0, 60] };
   const costs = variants.map((v) => v.costPerTask);
   const max = Math.max(...costs) || 1;
@@ -57,7 +61,7 @@ function targetDomain(families: Family[]): Domain {
   const pad = Math.max(2.5, (hi - lo) * 0.08);
   return {
     lin: [0, scaleLinear().domain([0, max * 1.04]).nice(8).domain()[1]],
-    log: [Math.log10(min / 1.6), Math.log10(max * 1.6)],
+    log: [Math.log10(min / (costs.includes(0) ? FREE_GAP : 1.6)), Math.log10(max * 1.6)],
     y: [Math.max(0, lo - pad), hi + pad],
   };
 }
@@ -117,7 +121,7 @@ function measure(text: string): number {
   return Math.ceil(measureCtx.measureText(text).width);
 }
 
-export function Chart({ families, colors, scale, frontier, frontierFamilies, highlight, onReset }: Props) {
+export function Chart({ families, colors, scale, frontier, frontierFamilies, frontierOnly, highlight, onReset }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(wrapRef);
   const fontsReady = useFontsReady();
@@ -131,7 +135,10 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
     return BEND + LABEL_MARK + 7 + Math.min(widest, LABEL_MAX_WIDTH) + 8;
   }, [families, fontsReady]);
 
-  const domain = useMemo(() => targetDomain(families), [families]);
+  const domain = useMemo(
+    () => targetDomain([...families.flatMap((f) => f.variants), ...frontier]),
+    [families, frontier],
+  );
   // The right margin rides along so the plot resizes smoothly as the label column grows or shrinks.
   const target = [...domain.lin, ...domain.log, ...domain.y, scale === "log" ? 1 : 0, column ? gutter : narrow ? 12 : 20];
   // The first measured frame lands in place instead of animating in from zero width.
@@ -156,13 +163,23 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
   const stagger = (i: number) => (performance.now() - mountedAt.current < 1500 ? i : 0);
 
   const frontierIds = new Set(frontier.map((v) => v.id));
+  const hollow = usePresence(
+    frontierOnly.flatMap((family) =>
+      family.variants.flatMap((v, index) => (frontierIds.has(v.id) ? [{ id: v.id, v, family, index }] : [])),
+    ),
+  );
   // Keyed by its points, so a changed frontier draws in fresh while the old one fades out.
   const frontierPaths = usePresence(frontier.length > 1 ? [{ id: frontier.map((v) => v.id).join("|"), points: frontier }] : []);
 
   const xTickCount = Math.max(3, Math.round(plot.width / 110));
   const linTicks = scaleLinear().domain(domain.lin).ticks(xTickCount);
   const linStep = linTicks.length > 1 ? linTicks[1] - linTicks[0] : 1;
-  const logTickValues = logTicks(domain.log, Math.max(4, Math.round(plot.width / 70)));
+  const hasFree = families.some((f) => f.variants.some((v) => v.costPerTask === 0));
+  // Free models sit on the left edge, labeled $0. Ticks too close to it would overlap the label.
+  const logTickValues = logTicks(domain.log, Math.max(4, Math.round(plot.width / 70))).filter(
+    (t) => !hasFree || ((Math.log10(t) - domain.log[0]) / (domain.log[1] - domain.log[0])) * plot.width > 50,
+  );
+  if (hasFree) logTickValues.unshift(0);
   const yTicks = scaleLinear().domain(domain.y).ticks(Math.max(3, Math.round(plot.height / 90)));
   const mix = current[6];
   // Edge labels shift inward rather than running off the side of the chart.
@@ -221,6 +238,15 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
         }
       }
     }
+    for (const { item, exiting } of hollow) {
+      if (exiting) continue;
+      const p = map(item.v.costPerTask, item.v.intelligence);
+      const d = Math.hypot(p.x - px, p.y - py);
+      if (d < nearest) {
+        nearest = d;
+        found = { family: item.family, index: item.index };
+      }
+    }
     if (!found) {
       if (hover) setHover(null);
     } else if (hover?.family.id !== found.family.id || hover.index !== found.index) {
@@ -228,7 +254,8 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
     }
   }
 
-  const hovered = hover && shown.has(hover.family.id) ? hover : null;
+  const hoverable = hover && (shown.has(hover.family.id) || frontierIds.has(hover.family.variants[hover.index].id));
+  const hovered = hoverable ? hover : null;
   const hoveredVariant = hovered ? hovered.family.variants[hovered.index] : null;
   const hoveredPoint = hoveredVariant ? map(hoveredVariant.costPerTask, hoveredVariant.intelligence) : null;
   const tip = hoveredPoint && tooltipPlacement(hoveredPoint, width, height);
@@ -346,6 +373,22 @@ export function Chart({ families, colors, scale, frontier, frontierFamilies, hig
                   </g>
                 );
               })}
+
+              <g>
+                {hollow.map(({ item, exiting }) => {
+                  const p = map(item.v.costPerTask, item.v.intelligence);
+                  const active = hovered?.family.id === item.family.id && hovered.index === item.index;
+                  return (
+                    <circle
+                      key={item.id}
+                      cx={p.x}
+                      cy={p.y}
+                      r={active ? 6 : 4.5}
+                      className={`dot hollow${exiting ? " exiting" : ""}`}
+                    />
+                  );
+                })}
+              </g>
 
               <g>
                 {series.map(({ item: f, exiting }, i) => {

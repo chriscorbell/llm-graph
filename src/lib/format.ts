@@ -25,6 +25,7 @@ export function formatTick(v: number, step: number): string {
 }
 
 export function formatLogTick(v: number): string {
+  if (v === 0) return "$0";
   const decimals = v >= 1 ? 2 : Math.max(2, Math.ceil(-Math.log10(v) - 1e-9));
   return `$${v.toFixed(decimals)}`;
 }
